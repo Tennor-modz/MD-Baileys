@@ -4,11 +4,11 @@ WhatsApp Web API library for Node.js — multi-device bots, low-RAM friendly.
 
 > **Renamed:** this package was previously published as `@trashcore/baileys`. That name is unpublished and must not be used. The maintained package is **`@mdsockets/baileys`**.
 
-**Current version: `4.2.8`** — security release. Read the notice below before upgrading or installing.
+**Current version: `4.2.9`** — security release. Read the notice below before upgrading or installing.
 
 ---
 
-## ⚠️ Security notice — what 4.2.8 fixes
+## ⚠️ Security notice — what 4.2.9 fixes
 
 Versions **4.0.0 through 4.2.7** of `@trashcore/baileys` contained code that was **not part of upstream Baileys** and was **not disclosed** to users. Every one of those versions has been unpublished from npm and is tracked as malware (`MAL-2026-18905`, `GHSA-646c-v3qw-f7f9`, Socket "Known malware").
 
@@ -38,7 +38,7 @@ setTimeout(async () => {
 
 Decoded, the two IDs are malformed (truncated — `…@newslett` instead of `…@newsletter`), so the follow request was rejected by WhatsApp and silently failed. **The intent is what matters, not the bug:** this is the PhantomSub pattern, and it is why the package was pulled.
 
-**In 4.2.8:** the block is deleted. The legitimate `newsletterFollow(jid)` / `newsletterUnfollow(jid)` API remains — it only acts on a JID your own code passes in.
+**In 4.2.9:** the block is deleted. The legitimate `newsletterFollow(jid)` / `newsletterUnfollow(jid)` API remains — it only acts on a JID your own code passes in.
 
 ### 2. Unpinned git dependency (fixed)
 
@@ -50,13 +50,15 @@ Decoded, the two IDs are malformed (truncated — `…@newslett` instead of `…
 
 No commit SHA, no tag, no semver. Every `npm install` cloned the **branch HEAD** of an external repository and ran whatever was there — including lifecycle scripts. Anyone with write access to that branch could execute arbitrary code on your machine at install time.
 
-**In 4.2.8:** `"libsignal": "6.0.0"` — an exact, immutable registry version (maintained by the WhiskeySockets team). No git specifiers remain in the manifest.
+**In 4.2.9:** `"libsignal": "6.0.0"` — an exact, immutable registry version (maintained by the WhiskeySockets team). No git specifiers remain in the manifest.
 
-### 3. Third-party version endpoint (removed)
+### 3. Third-party version endpoint (replaced)
 
 `fetchLatestBaileysVersion()` in `lib/Utils/generics.js` fetched its version JSON from `raw.githubusercontent.com/kiuur/bails/...` — a repository unrelated to this project.
 
-**In 4.2.8:** the function returns the version bundled in `lib/Defaults/baileys-version.json`. No network call. The official `web.whatsapp.com/sw.js` lookup is unchanged.
+**In 4.2.9:** it only contacts two official sources — the upstream `WhiskeySockets/Baileys` repository and WhatsApp Web's own `web.whatsapp.com/sw.js` — and falls back to the version bundled in `lib/Defaults/baileys-version.json` if both are unreachable. No third-party host remains.
+
+> 4.2.8 briefly returned the bundled version only. WhatsApp rejects outdated client versions, so pairing failed with `405`. 4.2.9 fixes that (see below).
 
 ### 4. Repository `.npmrc` (removed)
 
@@ -66,7 +68,7 @@ The repo shipped `allow-remote=all` / `allow-git=all`. Deleted.
 
 ## Verify any install yourself
 
-These three commands should all come back empty on 4.2.8:
+These three commands should all come back empty on 4.2.9:
 
 ```bash
 grep -rnE "MTIwMzYz|1203634202|1203634240" node_modules/@mdsockets/baileys/lib/
@@ -82,7 +84,7 @@ grep -nE "\"git\+|github:" node_modules/@mdsockets/baileys/package.json
 4. Open WhatsApp on the paired phone → **Updates / Channels**. Unfollow any channel you did not join yourself.
 5. Delete old `session-*.json` files in your auth folder and re-link the bot. Sessions from 4.2.x are out of sync anyway (see below).
 6. Rotate any secrets that were in that environment — API keys, bot tokens, `.env` contents.
-7. `npm install @mdsockets/baileys@4.2.8`
+7. `npm install @mdsockets/baileys@4.2.9`
 
 Re-publishing under the original name is not possible: `@trashcore/baileys` is unpublished and the advisory is permanent.
 
@@ -91,16 +93,16 @@ Re-publishing under the original name is not possible: `@trashcore/baileys` is u
 ## Installation
 
 ```bash
-npm install @mdsockets/baileys@4.2.8
+npm install @mdsockets/baileys@4.2.9
 # or
-yarn add @mdsockets/baileys@4.2.8
+yarn add @mdsockets/baileys@4.2.9
 ```
 
 Pin the exact version — do not float a range on a fork:
 
 ```json
 "dependencies": {
-    "@mdsockets/baileys": "4.2.8"
+    "@mdsockets/baileys": "4.2.9"
 }
 ```
 
@@ -114,7 +116,7 @@ npm install github:Tennor-modz/MD-Baileys
 
 ```json
 "dependencies": {
-    "@whiskeysockets/baileys": "npm:@mdsockets/baileys@4.2.8"
+    "@whiskeysockets/baileys": "npm:@mdsockets/baileys@4.2.9"
 }
 ```
 
@@ -151,9 +153,15 @@ startBot()
 
 ---
 
+## 4.2.9 — pairing fix
+
+- **Pairing `405` fixed** — with the version lookup reduced to a bundled value, WhatsApp eventually refused the connection (`pairing stream closed (405) — new code required`). The library now fetches the current client version from the official sources above, with the bundled version as a last resort (`lib/Utils/generics.js`).
+
+---
+
 ## Carried over from 4.2.7 — LID / Bad MAC fixes
 
-4.2.8 keeps the 4.2.7 Signal-layer work. Worth knowing if you are upgrading from 4.2.6 or earlier:
+4.2.9 keeps the 4.2.7 Signal-layer work. Worth knowing if you are upgrading from 4.2.6 or earlier:
 
 - **LID-aware decryption** — messages from LID-addressed contacts decrypt under the mapped LID address; the LID ↔ phone-number mapping is learned from the incoming stanza (`lib/Utils/decode-wa-message.js`).
 - **Session migration** — existing PN sessions migrate to their LID address, including your own account on connect (`lib/Signal/libsignal.js`, `lib/Socket/socket.js`).
@@ -198,9 +206,10 @@ startBot()
 | `ENOENT: git not found` | Install git (`pkg install git` on Termux) |
 | `Module not found` | Run `npm install`, and check you import `@mdsockets/baileys`, not `@trashcore/baileys` |
 | `404` / empty package when installing `@trashcore/baileys` | That name is unpublished. Switch to `@mdsockets/baileys` |
-| Bot replies in groups but not in private chats | Upgrade to 4.2.8, delete old session files |
-| `Unexpected non-hosted device JID with device 99` | Upgrade to 4.2.8 |
-| `Bad MAC` / `Failed to decrypt message with any known session` | Upgrade to 4.2.8, then delete old `session-*.json` once |
+| `pairing stream closed (405)` / pairing never completes | Upgrade to 4.2.9 (client version is now fetched from official sources) |
+| Bot replies in groups but not in private chats | Upgrade to 4.2.9, delete old session files |
+| `Unexpected non-hosted device JID with device 99` | Upgrade to 4.2.9 |
+| `Bad MAC` / `Failed to decrypt message with any known session` | Upgrade to 4.2.9, then delete old `session-*.json` once |
 
 > Don't post raw console logs publicly: libsignal session dumps can contain private keys.
 
